@@ -1,0 +1,5 @@
+.env
+venv3
+.vscode/
+uploads/
+app/__pycache__/
