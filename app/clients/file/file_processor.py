@@ -8,18 +8,20 @@ UPLOAD_DIR = Path("uploads")
 UPLOAD_DIR.mkdir(exist_ok=True)
 
 
-async def validate_file_contents(file: UploadFile): 
+async def validate_file_contents(file: UploadFile) -> str: 
     ext = file.filename.lower().rsplit(".", -1)[-1]
     if ext not in {"pdf", "txt", "docx"}: 
         raise ValueError("Unsupported file type")
-    
+    return ext
+
+async def read_file_contents(file: UploadFile) -> str:
     f_contents = await file.read()
     if not f_contents:
         raise HTTPException(status_code=400, detail="Empty file")
     return f_contents
 
-async def save_file_locally(file_contents: str) -> str: 
-    local_path = UPLOAD_DIR / file_contents.filename
+async def local_file_uploader(file: UploadFile, file_contents: bytes) -> str: 
+    local_path = UPLOAD_DIR / file.filename
     with open(local_path, "wb") as f:
         f.write(file_contents)
 

@@ -1,6 +1,8 @@
 from fastapi import APIRouter, UploadFile, File
 from typing import Annotated
 
+from app.service.file_analyser_service import analyse_file
+
 
 router = APIRouter(prefix="/analyse", tags=["analyse"])
 
@@ -13,11 +15,10 @@ async def analyse(file: UploadFile):
     Accepts a file, processes the contents, and returns an analysis/summary.
 
     """
-    # agnostic for prominent file types
-    # parse, validate, process, response
-    # validated, processed at service level, 
-    
+    output = analyse_file(file)
+    # returns analysis from openai
     return 
+
 
 
 @router.post("/analyse-multiple/")
