@@ -1,6 +1,5 @@
-from fastapi import APIRouter, UploadFile, File
 from typing import Annotated
-
+from fastapi import APIRouter, UploadFile, File
 from app.service.file_analyser_service import analyse_file
 
 

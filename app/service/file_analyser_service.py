@@ -1,48 +1,63 @@
-# service code - metrics / logging / orhestration 
-# call client components in order, error handling
-from http.client import HTTPException
-from app.main import logger
+from typing import Annotated
+from fastapi import HTTPException
+from prometheus_client import Counter, Histogram
+
+from app.metrics import FILE_PROCESSING_TIME
 from .file_analyser_service import FileOperations
+from app.main import logger
+from app.metrics import FILE_PROCESSING_FAILURES, FILE_EXTRACTION_ERRORS, OPENAI_ERRORS, FILE_PROCESSING_TIME, OPENAI_REQUEST_TIME
 from app.exceptions.exceptions import FileProcessingError, FileExtractionError, OpenAiProcessingError
 from app.clients.file.file_processor import validate_file_contents, local_file_uploader
 
 
 async def analyse_file(file):
+    """Service code to analyse file"""
     f_ops = FileOperations(validate_file_contents, local_file_uploader)
 
-    try: 
-        extension = await f_ops.validate(file)
-        f_contents =  await f_ops.read(file)
-        f_path = await f_ops.upload(file, f_contents)
-
-        try: 
-            if extension == "txt": 
-                text = f_ops.txt_extractor(f_path)
-                #success metric
-            elif extension == "pdf": 
-                text = f_ops.pdf_extractor(f_path)
-            elif extension == "docx": 
-                text = f_ops.docx_extractor(f_path)
-            else:
-                raise ValueError("Unsupported file type")
-        except FileExtractionError as e: 
-            logger.warning(f"Text extraction failed for {file.filename}: {e}")
-            #failure metric
-        
-        try:
-            # openai process next
-            pass
-        except OpenAiProcessingError as e:
-             
-            pass 
-
+    try:
+        with FILE_PROCESSING_TIME.time():
+            extension = await f_ops.validate(file)
+            f_contents =  await f_ops.read(file)
+            f_path = await f_ops.upload(file, f_contents) 
+            logger.info(f"{file.filename} - succesfully processed")
     except FileProcessingError as e: 
+        FILE_PROCESSING_FAILURES.inc()
         logger.warning(f"Validation and further processing failed for {file.filename}: {e}")
-        # failure metric
         raise HTTPException(status_code=500, detail="Internal server error")
-    finally: 
-        pass
 
-def Execute(): 
-    #run process
-    pass
+    try: 
+        if extension == "txt": 
+            text = f_ops.txt_extractor(f_path)
+            logger.info(f"txt file - {file.filename} - succesfully extracted")
+        elif extension == "pdf": 
+            text = f_ops.pdf_extractor(f_path)
+            logger.info(f"pdf file - {file.filename} - succesfully extracted")
+        elif extension == "docx": 
+            text = f_ops.docx_extractor(f_path)
+            logger.info(f"docx file - {file.filename} - succesfully extracted")
+        else:
+            raise ValueError("Unsupported file type")
+
+    except FileExtractionError as e: 
+        FILE_EXTRACTION_ERRORS.inc()
+        logger.warning(f"Text extraction failed for {file.filename}: {e}")
+        raise
+    
+    try:
+        with OPENAI_REQUEST_TIME.time(): 
+        # openai process next
+            pass
+    except OpenAiProcessingError as e:
+        OPENAI_ERRORS.inc()
+        logger.error(f"OpenAI API call failed: {e}")
+        raise
+
+        
+
+async def Execute(file) -> str: 
+    try: 
+        output = await analyse_file(file)
+        return output
+    except Exception as e: 
+        logger.warning(f"failed to execute file analysis process - {e}")
+        raise 
