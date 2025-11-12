@@ -1,6 +1,9 @@
 import os
+import asyncio
 from openai import OpenAI
 from dotenv import load_dotenv
+
+from app.exceptions.exceptions import OpenAiProcessingError
 
 load_dotenv()
 api_key = os.getenv("OPENAI_API_KEY")
@@ -8,17 +11,28 @@ api_key = os.getenv("OPENAI_API_KEY")
 
 client = OpenAI()
 
-async def analyse_text(text: str): 
+def summarise_with_openai(text: str): 
     """
     OpenAI API call
     
     Accepts extracted file data and sends it to LLM for generative response. 
 
     """
-    response = client.responses.create(
-        model="gpt-5-nano",
-        instructions="You are a concise assistant that summarises given documents clearly and yet you have a whimsical and charming side to you",
-        input= f"Take the document's output and give me some highlights, in no more than 10 bullet points {text}"
-    )
+    try:
+        # must be synchronous, to allow LLM to complete text generation
+        response = client.responses.create(
+            model=os.getenv("MODEL"),
+            instructions= os.getenv("INSTRUCTIONS"),
+            input= f"""
+            Take the document's output and give me some highlights,
+            somewhere between about 10-15 bullet points is adequate:
+            
+            {text}
+            
+            """
+        )
+    except Exception as e: 
+        raise OpenAiProcessingError(f"OpenAI API call failed: {str(e)}")
+  
 
     return response.output_text

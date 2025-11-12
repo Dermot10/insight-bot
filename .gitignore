@@ -2,4 +2,6 @@
 venv3
 .vscode/
 uploads/
-app/__pycache__/
+*/__pycache__/
+
+app/clients/openai/ai_preprocessor.py

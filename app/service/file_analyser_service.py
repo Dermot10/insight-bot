@@ -1,18 +1,18 @@
 from typing import Annotated
 from fastapi import HTTPException
-from prometheus_client import Counter, Histogram
 
 from app.metrics import FILE_PROCESSING_TIME
-from .file_analyser_service import FileOperations
-from app.main import logger
+from .service_helper import FileOperations
+from app.logger import logger
 from app.metrics import FILE_PROCESSING_FAILURES, FILE_EXTRACTION_ERRORS, OPENAI_ERRORS, FILE_PROCESSING_TIME, OPENAI_REQUEST_TIME
 from app.exceptions.exceptions import FileProcessingError, FileExtractionError, OpenAiProcessingError
-from app.clients.file.file_processor import validate_file_contents, local_file_uploader
+from app.clients.file.file_processor import validate_file_contents, read_file_contents, local_file_uploader
+from app.clients.openai.ai_client import summarise_with_openai
 
 
 async def analyse_file(file):
     """Service code to analyse file"""
-    f_ops = FileOperations(validate_file_contents, local_file_uploader)
+    f_ops = FileOperations(validate_file_contents, read_file_contents,local_file_uploader)
 
     try:
         with FILE_PROCESSING_TIME.time():
@@ -45,8 +45,8 @@ async def analyse_file(file):
     
     try:
         with OPENAI_REQUEST_TIME.time(): 
-        # openai process next
-            pass
+            response = summarise_with_openai(text)
+            return response
     except OpenAiProcessingError as e:
         OPENAI_ERRORS.inc()
         logger.error(f"OpenAI API call failed: {e}")

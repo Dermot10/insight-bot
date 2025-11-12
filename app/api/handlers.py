@@ -1,12 +1,12 @@
 from typing import Annotated
 from fastapi import APIRouter, UploadFile, File
-from app.service.file_analyser_service import analyse_file
+from app.service.file_analyser_service import Execute
 
 
 router = APIRouter(prefix="/analyse", tags=["analyse"])
 
 
-@router.post("/analyse/")
+@router.post("/")
 async def analyse(file: UploadFile):
     """
     Primary API endpoint for file analysis.
@@ -14,13 +14,13 @@ async def analyse(file: UploadFile):
     Accepts a file, processes the contents, and returns an analysis/summary.
 
     """
-    output = analyse_file(file)
+    response = await Execute(file)
     # returns analysis from openai
-    return 
+    return response
 
 
 
-@router.post("/analyse-multiple/")
+@router.post("-multiple/")
 async def upload_files(files: Annotated[list[UploadFile], File(description="Series of files to be analysed by the LLM integration")] | None = None): 
     # if len(files) == 0: 
     #     return {"message": "failed to upload files"}
